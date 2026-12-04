@@ -220,13 +220,126 @@ TEXTS = {
             'Пример: /link RMO EVN 23.05.2026\n\n'
         ),
     },
+    'ro': {
+        'description': (
+            'Urmăresc prețurile zborurilor FlyOne și Wizz Air și îți scriu când un bilet se ieftinește '
+            'sau se scumpește.\n\n'
+            'Adaugă o rută, setează prețul dorit și o voi verifica după program. '
+            'Apasă Start ca să începi.'
+        ),
+        'short_description': 'Monitorizez prețurile zborurilor FlyOne și Wizz Air și te anunț când se schimbă.',
+        'start_created': (
+            'Botul a pornit! ✈️\n\n'
+            'Adaugă o rută și te anunț când i se schimbă prețul:\n'
+            '/add RMO EVN 15.10.2026 150\n\n'
+            'Folosește butoanele de mai jos sau /help pentru toate comenzile.'
+        ),
+        'start_existing': 'Botul rulează deja! Folosește butoanele de mai jos sau /help pentru toate comenzile.',
+        'app_prompt': 'Rute, grafice și setări — în aplicație:',
+        'open_app': '✈️ Deschide aplicația',
+        'home_screen': '📲 Pe ecranul principal',
+        'stats_hint': 'Trimite o rută și îi desenez graficul prețului:\n/stats RMO EVN\n/stats RMO EVN 15.10.2026',
+        'promo_hint': (
+            'Trimite aeroportul de plecare, data și prețul maxim — găsesc zboruri ieftine:\n/promo RMO 23.05.2026 150'
+        ),
+        'add_hint': (
+            'Trimite aeroporturile, data și prețul dorit — sau linkul companiei aeriene și prețul:\n'
+            '/add RMO EVN 15.10.2026 150\n'
+            '/add <link> 150'
+        ),
+        'remove_hint': 'Trimite ruta de eliminat sau linkul ei:\n/remove RMO EVN\n/remove <link>',
+        'notify_hint': (
+            'Când să te anunț pentru o rută: + doar la creștere, - doar la scădere, fără semn — la orice schimbare:\n'
+            '/notify RMO EVN -'
+        ),
+        'threshold_hint': 'Trimite o rută și schimbarea minimă de preț pentru notificare:\n/threshold RMO EVN 20',
+        'convert_hint': 'Trimite o sumă și două valute:\n/convert 100 EUR MDL',
+        'currency_hint': 'Trimite codul valutei pentru acest chat:\n/currency MDL',
+        'link_hint': 'Trimite o rută și o dată — îți dau linkurile companiilor:\n/link RMO EVN 23.05.2026',
+        'buttons': {
+            'directions': '📋 Rute',
+            'go': '🔄 Verifică acum',
+            'stats': '📈 Statistici',
+            'promo': '🔥 Promoții',
+            'info': '⚙️ Setări',
+            'help': '❓ Ajutor',
+            'app': '📱 Deschide aplicația',
+            'stop': '⏹ Oprește',
+        },
+        'stop_confirm': 'Oprești botul? Toate rutele tale vor fi șterse.',
+        'stop_yes': 'Da, oprește',
+        'stop_no': 'Anulează',
+        'stop_cancelled': 'Bine, botul continuă să ruleze.',
+        'commands': {
+            'start': 'Pornește botul',
+            'help': 'Toate comenzile',
+            'directions': 'Rutele mele',
+            'add': 'Adaugă o rută',
+            'remove': 'Elimină o rută',
+            'go': 'Verifică prețurile acum',
+            'stats': 'Graficul prețului unei rute',
+            'promo': 'Zboruri ieftine dintr-un aeroport',
+            'link': 'Linkuri spre companiile aeriene',
+            'notify': 'Anunță la creștere/scădere',
+            'threshold': 'Schimbarea minimă de preț',
+            'schedule': 'Programul verificărilor',
+            'less': 'Mod silențios',
+            'currency': 'Moneda implicită',
+            'convert': 'Convertor valutar',
+            'airports': 'Aeroporturi disponibile',
+            'info': 'Setările chatului',
+            'auth': 'Cod de intrare în aplicație',
+            'stop': 'Oprește botul',
+        },
+        'help': (
+            'Comenzi disponibile:\n\n'
+            '/start - Pornește botul.\n\n'
+            '/stop - Oprește botul.\n\n'
+            '/add <de la> <până la> <dată> <preț> SAU /add <link> <preț> - Adaugă o rută.\n'
+            'Exemplu: /add RMO EVN 15.10.2024 300\n'
+            'De la și până la — coduri de aeroport din 3 litere. Prețul — număr întreg în EUR.\n\n'
+            '/remove <de la> <până la> SAU /remove <link> - Elimină o rută.\n'
+            'Exemplu: /remove RMO EVN\n'
+            'De la și până la — coduri de aeroport din 3 litere.\n\n'
+            '/go - Verifică prețurile chiar acum.\n\n'
+            '/schedule [șablon] - Pornește/oprește programul sau setează frecvența verificărilor.\n'
+            'Exemplu: /schedule — comută, sau cu un șablon:\n'
+            '  1h            în fiecare oră (implicit)\n'
+            '  Nh            la fiecare N ore\n'
+            '  6pm           zilnic la 18:00\n'
+            '  8am-11pm      în fiecare oră între 8:00 și 23:00\n'
+            '  8am-11pm 2h   la fiecare 2 ore între 8:00 și 23:00\n\n'
+            '/less - Mod silențios. Când e pornit, mesajele vin doar când se schimbă prețul.\n\n'
+            '/airports - Lista aeroporturilor disponibile cu codurile lor.\n\n'
+            '/directions - Toate rutele acestui chat.\n\n'
+            '/stats <de la> <până la> [<dată>] - Graficul schimbării prețului unei rute.\n'
+            'Exemplu: /stats RMO EVN 15.10.2024\n\n'
+            '/auth - ID-ul chatului și un cod unic pentru intrarea în aplicație.\n\n'
+            '/info - Setările acestui chat.\n\n'
+            '/notify <de la> <până la> [+|-] - Când să te anunț pentru o rută.\n'
+            'Exemplu: /notify RMO EVN -\n'
+            '+ doar la creșterea prețului, - doar la scădere, fără semn — la orice schimbare.\n\n'
+            '/threshold <de la> <până la> <valoare> - Schimbarea minimă de preț pentru notificare.\n'
+            'Exemplu: /threshold RMO EVN 20\n'
+            'Valoarea — număr întreg nenegativ în EUR. Implicit 0 (orice schimbare).\n\n'
+            '/convert <sumă> <din> <în> - Convertește o sumă întreagă dintr-o valută în alta.\n'
+            'Exemplu: /convert 100 EUR MDL\n\n'
+            '/currency <cod> - Moneda implicită a chatului.\n'
+            'Exemplu: /currency MDL\n\n'
+            '/promo <de la> <dată> <preț> - Zboruri ieftine când știi doar plecarea și data.\n'
+            'Exemplu: /promo RMO 23.05.2026 150\n\n'
+            '/link <de la> <până la> <dată> - Linkuri spre rută la companiile aeriene suportate.\n'
+            'Exemplu: /link RMO EVN 23.05.2026\n\n'
+        ),
+    },
 }
 
 BUTTON_ACTIONS = {label: action for texts in TEXTS.values() for action, label in texts['buttons'].items()}
 
 
 def lang(language_code: str | None) -> str:
-    return 'ru' if language_code and language_code.startswith('ru') else 'en'
+    code = (language_code or '')[:2]
+    return code if code in TEXTS else 'en'
 
 
 def t(key: str, language_code: str | None):

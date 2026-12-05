@@ -1,13 +1,11 @@
 from datetime import date
 
 import pytest
-from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
 
 from api.api import app
 from db import Chat, Direction
 
-import pytest
-from httpx import ASGITransport, AsyncClient
 
 @pytest.fixture
 async def seed_data(session):
@@ -21,20 +19,17 @@ async def seed_data(session):
     session.add_all([direction1, direction2])
     await session.commit()
 
+
 @pytest.mark.asyncio
 async def test_directions_endpoint(session, seed_data, monkeypatch, redis_mock, redis_fake):
     await redis_fake.set('otp:123', 'valid_otp')
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as client:
-        response = await client.post(
-            '/auth/token', data={'username': '123', 'password': 'valid_otp'}
-        )
+        response = await client.post('/auth/token', data={'username': '123', 'password': 'valid_otp'})
         assert response.status_code == 200
         token = response.json()['access_token']
 
-        response = await client.get(
-            '/directions', headers={'Authorization': f'Bearer {token}'}
-        )
+        response = await client.get('/directions', headers={'Authorization': f'Bearer {token}'})
         assert response.status_code == 200
 
     directions = response.json()

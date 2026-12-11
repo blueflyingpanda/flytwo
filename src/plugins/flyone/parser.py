@@ -18,7 +18,10 @@ class FlyoneUrlParser(BaseUrlParser):
         travel_date = query_params.get('startDate', [''])[0]
 
         if travel_date:
-            parsed_date = datetime.strptime(travel_date, '%d-%b-%Y')
-            travel_date = parsed_date.strftime('%d.%m.%Y')
+            try:
+                parsed_date = datetime.strptime(travel_date, '%d-%b-%Y')
+                travel_date = parsed_date.strftime('%d.%m.%Y')
+            except ValueError:
+                travel_date = ''
 
         return ParsedUrl(src, dst, travel_date)

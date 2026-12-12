@@ -7,7 +7,6 @@ import pytest
 from client import Airport, Flight
 from plugins.airbaltic.client import AirbalticClient
 
-
 AIRBALTIC_RESPONSE = [
     {
         'date': '2026-06-03',
@@ -40,7 +39,7 @@ def make_session(response):
 
 
 def make_flight_response(flights):
-    return make_response({'flights': flights})
+    return make_response({'data': flights})
 
 
 @pytest.fixture
@@ -66,7 +65,6 @@ def client_with_airports(client):
 
 
 class TestAirportByCode:
-
     async def test_returns_cached_result_without_request(
         self,
         client_with_airports,
@@ -81,7 +79,6 @@ class TestAirportByCode:
         # Assert
         assert result == expected
         mock_session.assert_not_called()
-
 
     async def test_fetches_airports_without_cache(self, client):
         # Arrange
@@ -121,27 +118,30 @@ class TestAirportByCode:
 
 
 class TestGetFlights:
-
     async def test_returns_parsed_outbound_and_inbound_flights(
         self,
         client_with_airports,
     ):
         # Arrange
-        outbound_response = make_flight_response([
-            {
-                'date': '2026-06-03',
-                'price': 49.99,
-                'currency': 'EUR',
-            },
-        ])
+        outbound_response = make_flight_response(
+            [
+                {
+                    'date': '2026-06-03',
+                    'price': 49.99,
+                    'currency': 'EUR',
+                },
+            ]
+        )
 
-        inbound_response = make_flight_response([
-            {
-                'date': '2026-06-10',
-                'price': 59.99,
-                'currency': 'EUR',
-            },
-        ])
+        inbound_response = make_flight_response(
+            [
+                {
+                    'date': '2026-06-10',
+                    'price': 59.99,
+                    'currency': 'EUR',
+                },
+            ]
+        )
 
         session = MagicMock()
         session.get = MagicMock(
@@ -200,7 +200,6 @@ class TestGetFlights:
             airline='airbaltic',
         )
 
-
     async def test_returns_zero_price_flights(
         self,
         client_with_airports,
@@ -225,29 +224,30 @@ class TestGetFlights:
             Decimal('0'),
         ]
 
-
     async def test_skips_flights_outside_date_window(
         self,
         client_with_airports,
     ):
         # Arrange
-        response = make_flight_response([
-            {
-                'date': '2026-05-01',
-                'price': 30.00,
-                'currency': 'EUR',
-            },
-            {
-                'date': '2026-06-03',
-                'price': 49.99,
-                'currency': 'EUR',
-            },
-            {
-                'date': '2026-07-01',
-                'price': 70.00,
-                'currency': 'EUR',
-            },
-        ])
+        response = make_flight_response(
+            [
+                {
+                    'date': '2026-05-01',
+                    'price': 30.00,
+                    'currency': 'EUR',
+                },
+                {
+                    'date': '2026-06-03',
+                    'price': 49.99,
+                    'currency': 'EUR',
+                },
+                {
+                    'date': '2026-07-01',
+                    'price': 70.00,
+                    'currency': 'EUR',
+                },
+            ]
+        )
 
         session = make_session(response)
 
@@ -270,7 +270,6 @@ class TestGetFlights:
             month=6,
             year=2026,
         )
-
 
     async def test_sends_correct_outbound_request(
         self,
@@ -300,7 +299,6 @@ class TestGetFlights:
             'origin': 'RMO',
             'destin': 'RIX',
         }
-
 
     async def test_sends_correct_inbound_request(
         self,
@@ -333,7 +331,6 @@ class TestGetFlights:
 
 
 class TestGetFareStats:
-
     async def test_returns_fare_stats(self, client):
         response = make_response(
             {

@@ -104,7 +104,7 @@ class AirbalticClient(BaseClient):
 
         flights: list[Flight] = []
 
-        for item in self._extract_days(data):
+        for item in data['data']:
             travel_date = date.fromisoformat(item['date'])
 
             if not start <= travel_date <= end:
@@ -122,15 +122,6 @@ class AirbalticClient(BaseClient):
             )
 
         return flights
-
-    @staticmethod
-    def _extract_days(data: dict[str, Any]) -> list[dict]:
-        """Extract a list of daily fares from the API response."""
-        for key in ('flights', 'days', 'outbound', 'data', 'result'):
-            if isinstance(data.get(key), list):
-                return data[key]
-
-        return []
 
     async def get_flights(
         self,

@@ -7,11 +7,13 @@ from currency_converter import CurrencyConverter
 from db import ASession, Base, async_engine
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 async def setup_test_db():
     """
-    Fixture to create database schema at the beginning of the test session.
-    Ensures all tables are created before any tests run.
+    Create the database schema before every test and drop it afterwards.
+
+    Must stay autouse: the seed fixtures insert rows with fixed primary keys (id=1, ...), so without the
+    drop_all after each test the rows leak into the next one and fail with UniqueViolationError on Postgres.
     """
     # drop_all runs after every test, so never run against anything but SQLite or a dedicated *_test database
     if async_engine.url.get_backend_name() != 'sqlite' and not (async_engine.url.database or '').endswith('_test'):

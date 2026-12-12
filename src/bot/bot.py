@@ -718,7 +718,7 @@ dp.include_router(router)
 
 
 async def main():
-    print(f'Bot started')
+    logging.info('Bot started')
     await dp.start_polling(bot)
 
 

@@ -1,36 +1,81 @@
-from datetime import date, datetime, timedelta
+
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
 import aiohttp
 
-from client import Airport, BaseClient, ClientError, FareStats, Flight
+from client import (
+    Airport,
+    BaseClient,
+    ClientError,
+    DestinationFare,
+    FareStats,
+    Flight,
+)
 
 
 class AirbalticClient(BaseClient):
     api_url = 'https://www.airbaltic.com/api/fsf'
 
     async def _refresh_token(self):
-        """AirBaltic's fsf endpoint needs no auth, so there is nothing to refresh."""
+        """AirBaltic's fsf endpoint needs no authentication."""
         self._token = ''
 
-    async def _request(self, path: str, params: dict[str, Any]) -> Any:
+    async def _request(
+        self,
+        path: str,
+        params: dict[str, Any],
+    ) -> dict[str, Any]:
         async with aiohttp.ClientSession() as session:
-            async with session.get(f'{self.api_url}/{path}', params=params) as response:
+            async with session.get(
+                f'{self.api_url}/{path}',
+                params=params,
+            ) as response:
                 if response.status != 200:
-                    raise ClientError(f'{response.status}: {await response.text()}')
+                    raise ClientError(
+                        f'{response.status}: {await response.text()}'
+                    )
                 return await response.json()
 
     async def airport_by_code(self) -> dict[str, Airport]:
-        """No airports endpoint is known for AirBaltic, so airports are built lazily from the codes
-        we're asked about. Replace with a real lookup if you find one."""
-        return self._airports_by_code or {}
+        if self._airports_by_code:
+            return self._airports_by_code
+
+        async with aiohttp.ClientSession() as session:
+            async with session.get(
+                'https://www.airbaltic.com/api/orig-dest/en'
+            ) as response:
+                if response.status != 200:
+                    raise ClientError(
+                        f'{response.status}: {await response.text()}'
+                    )
+
+                data = await response.json()
+
+        self._airports_by_code = {
+            airport['code']: Airport(
+                code=airport['code'],
+                name=airport['apt'],
+                country=airport['country'],
+            )
+            for airport in data['origData']['btOrigins'].values()
+            if airport['isOrig'] and airport['isBtOrig']
+        }
+
+        return self._airports_by_code
 
     def _get_airport(self, code: str) -> Airport:
         if self._airports_by_code is None:
             self._airports_by_code = {}
+
         if code not in self._airports_by_code:
-            self._airports_by_code[code] = Airport(code=code, name=code, country='')
+            self._airports_by_code[code] = Airport(
+                code=code,
+                name=code,
+                country='',
+            )
+
         return self._airports_by_code[code]
 
     async def _get_one_way(
@@ -47,20 +92,21 @@ class AirbalticClient(BaseClient):
     ) -> list[Flight]:
         data = await self._request(
             'outbound',
-            {'flightMode': 'oneway', 'origin': origin, 'destin': destin},
+            {
+                'flightMode': 'oneway',
+                'origin': origin,
+                'destin': destin,
+            },
         )
 
         start = center - timedelta(days=before)
         end = center + timedelta(days=after)
 
         flights: list[Flight] = []
-        for item in self._extract_days(data):
-            raw_date = item.get('date') or item.get('departureDate')
-            raw_price = item.get('price') or item.get('amount')
-            if not raw_date or raw_price in (None, '', 0):
-                continue
 
-            travel_date = datetime.fromisoformat(str(raw_date)[:10]).date()
+        for item in self._extract_days(data):
+            travel_date = date.fromisoformat(item['date'])
+
             if not start <= travel_date <= end:
                 continue
 
@@ -70,22 +116,20 @@ class AirbalticClient(BaseClient):
                     to_airport=to_airport,
                     travel_date=travel_date,
                     currency=item.get('currency') or currency,
-                    price=Decimal(str(raw_price)),
+                    price=Decimal(str(item['price'])),
                     airline='airbaltic',
                 )
             )
+
         return flights
 
     @staticmethod
-    def _extract_days(data: Any) -> list[dict]:
-        """Normalize the response into a list of {date, price, ...} dicts.
-        Adjust this to the real response shape."""
-        if isinstance(data, list):
-            return data
-        if isinstance(data, dict):
-            for key in ('flights', 'days', 'outbound', 'data', 'result'):
-                if isinstance(data.get(key), list):
-                    return data[key]
+    def _extract_days(data: dict[str, Any]) -> list[dict]:
+        """Extract a list of daily fares from the API response."""
+        for key in ('flights', 'days', 'outbound', 'data', 'result'):
+            if isinstance(data.get(key), list):
+                return data[key]
+
         return []
 
     async def get_flights(
@@ -100,8 +144,7 @@ class AirbalticClient(BaseClient):
         after: int = 10,
         passengers: int = 1,
     ) -> tuple[list[Flight], list[Flight]]:
-        """currency and passengers are not supported by the AirBaltic endpoint (prices are per
-        passenger); the before/after window is applied client-side. Kept for BaseClient compatibility."""
+        """Retrieve outbound and inbound flights."""
         dep_airport = self._get_airport(dep)
         arr_airport = self._get_airport(arr)
 
@@ -115,6 +158,7 @@ class AirbalticClient(BaseClient):
             from_airport=dep_airport,
             to_airport=arr_airport,
         )
+
         inbound = await self._get_one_way(
             origin=arr,
             destin=dep,
@@ -125,7 +169,52 @@ class AirbalticClient(BaseClient):
             from_airport=arr_airport,
             to_airport=dep_airport,
         )
+
         return outbound, inbound
 
-    async def get_fare_stats(self, *, dep: str, travel_date: str, currency: str) -> FareStats:
-        raise ClientError('AirBaltic fare stats are not supported')
+    async def get_fare_stats(
+        self,
+        *,
+        dep: str,
+        travel_date: str,
+        currency: str,
+    ) -> FareStats:
+        async with aiohttp.ClientSession() as session:
+            async with session.get(
+                'https://www.airbaltic.com/api/banners/main',
+                params={'language': 'en'},
+            ) as response:
+                if response.status != 200:
+                    raise ClientError(
+                        f'{response.status}: {await response.text()}'
+                    )
+
+                data = await response.json()
+
+        if not data.get('success'):
+            raise ClientError('Failed to retrieve AirBaltic fare stats')
+
+        destination_fares = []
+
+        for country_group in data.get('data', {}).get('banners', []):
+            if not isinstance(country_group, list) or len(country_group) < 2:
+                continue
+
+            for item in country_group[1]:
+                if item.get('origin') != dep:
+                    continue
+
+                destination_fares.append(
+                    DestinationFare(
+                        destination=item['dest'],
+                        price=Decimal(str(item['price'])),
+                        currency='EUR',
+                        airline='airbaltic',
+                    )
+                )
+
+        return FareStats(
+            origin=dep,
+            travelDate=travel_date,
+            destinationFares=destination_fares,
+        )

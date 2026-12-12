@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from client import Airport, ClientError, Flight
+from client import Airport, Flight
 from plugins.airbaltic.client import AirbalticClient
 
 
@@ -37,6 +37,10 @@ def make_session(response):
     session.__aenter__ = AsyncMock(return_value=session)
     session.__aexit__ = AsyncMock(return_value=False)
     return session
+
+
+def make_flight_response(flights):
+    return make_response({'flights': flights})
 
 
 @pytest.fixture
@@ -79,15 +83,41 @@ class TestAirportByCode:
         mock_session.assert_not_called()
 
 
-    async def test_returns_empty_result_without_cache(self, client):
+    async def test_fetches_airports_without_cache(self, client):
         # Arrange
         client._airports_by_code = None
+        response = make_response(
+            {
+                'origData': {
+                    'btOrigins': {
+                        'RIX': {
+                            'code': 'RIX',
+                            'apt': 'Riga',
+                            'country': 'Latvia',
+                            'isOrig': True,
+                            'isBtOrig': True,
+                        },
+                        'TLL': {
+                            'code': 'TLL',
+                            'apt': 'Tallinn',
+                            'country': 'Estonia',
+                            'isOrig': False,
+                            'isBtOrig': True,
+                        },
+                    },
+                },
+            }
+        )
+        session = make_session(response)
 
         # Act
-        result = await client.airport_by_code()
+        with patch('aiohttp.ClientSession', return_value=session):
+            result = await client.airport_by_code()
 
         # Assert
-        assert result == {}
+        assert result == {
+            'RIX': Airport(code='RIX', name='Riga', country='Latvia'),
+        }
 
 
 class TestGetFlights:
@@ -97,7 +127,7 @@ class TestGetFlights:
         client_with_airports,
     ):
         # Arrange
-        outbound_response = make_response([
+        outbound_response = make_flight_response([
             {
                 'date': '2026-06-03',
                 'price': 49.99,
@@ -105,7 +135,7 @@ class TestGetFlights:
             },
         ])
 
-        inbound_response = make_response([
+        inbound_response = make_flight_response([
             {
                 'date': '2026-06-10',
                 'price': 59.99,
@@ -171,12 +201,12 @@ class TestGetFlights:
         )
 
 
-    async def test_skips_flights_with_zero_price(
+    async def test_returns_zero_price_flights(
         self,
         client_with_airports,
     ):
         # Arrange
-        response = make_response(AIRBALTIC_RESPONSE)
+        response = make_flight_response(AIRBALTIC_RESPONSE)
         session = make_session(response)
 
         # Act
@@ -189,9 +219,11 @@ class TestGetFlights:
                 currency='EUR',
             )
 
-        # Assert — raw response has 2 entries but one has price=0
-        assert len(outbound) == 1
-        assert outbound[0].price == Decimal('49.99')
+        # Assert
+        assert [flight.price for flight in outbound] == [
+            Decimal('49.99'),
+            Decimal('0'),
+        ]
 
 
     async def test_skips_flights_outside_date_window(
@@ -199,7 +231,7 @@ class TestGetFlights:
         client_with_airports,
     ):
         # Arrange
-        response = make_response([
+        response = make_flight_response([
             {
                 'date': '2026-05-01',
                 'price': 30.00,
@@ -245,7 +277,7 @@ class TestGetFlights:
         client_with_airports,
     ):
         # Arrange
-        response = make_response([])
+        response = make_flight_response([])
         session = make_session(response)
 
         # Act
@@ -275,7 +307,7 @@ class TestGetFlights:
         client_with_airports,
     ):
         # Arrange
-        response = make_response([])
+        response = make_flight_response([])
         session = make_session(response)
 
         # Act
@@ -302,14 +334,36 @@ class TestGetFlights:
 
 class TestGetFareStats:
 
-    async def test_fare_stats_are_not_supported(self, client):
-        # Act & Assert
-        with pytest.raises(
-            ClientError,
-            match='AirBaltic fare stats are not supported',
-        ):
-            await client.get_fare_stats(
+    async def test_returns_fare_stats(self, client):
+        response = make_response(
+            {
+                'success': True,
+                'data': {
+                    'banners': [
+                        [
+                            'Baltics',
+                            [
+                                {
+                                    'origin': 'RMO',
+                                    'dest': 'RIX',
+                                    'price': 49.99,
+                                },
+                            ],
+                        ],
+                    ],
+                },
+            }
+        )
+        session = make_session(response)
+
+        with patch('aiohttp.ClientSession', return_value=session):
+            result = await client.get_fare_stats(
                 dep='RMO',
                 travel_date='2026-06-03',
                 currency='EUR',
             )
+
+        assert result.origin == 'RMO'
+        assert result.travelDate == '2026-06-03'
+        assert result.destinationFares[0].destination == 'RIX'
+        assert result.destinationFares[0].price == Decimal('49.99')

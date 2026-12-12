@@ -14,7 +14,6 @@ jobs:
     env:
       DB_HOST: localhost
       DB_USER: postgres
-      # DB_PASS: ${{ secrets.DB_PASS }}
       DB_PASS: postgres
       DB_NAME: flytwo_test
       DB_PORT: 5432
@@ -24,7 +23,6 @@ jobs:
         image: postgres:17-alpine
         env:
           POSTGRES_USER: postgres
-          # POSTGRES_PASSWORD: ${{ secrets.DB_PASS }}
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: flytwo_test
         ports:

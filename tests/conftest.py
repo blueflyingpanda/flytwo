@@ -7,7 +7,7 @@ from currency_converter import CurrencyConverter
 from db import ASession, Base, async_engine
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 async def setup_test_db():
     """
     Fixture to create database schema at the beginning of the test session.

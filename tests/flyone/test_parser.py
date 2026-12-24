@@ -48,3 +48,11 @@ def test_flyone_url_parser():
     assert src == ''
     assert dst == ''
     assert travel_date == ''
+
+    # invalid startDate keeps codes but clears date
+    url = 'https://bookings.flyone.eu/FlightResult?depCity=RMO&arrCity=PRG&startDate=bad'
+
+    src, dst, travel_date = FlyoneUrlParser(url).parse()
+    assert src == 'RMO'
+    assert dst == 'PRG'
+    assert travel_date == ''

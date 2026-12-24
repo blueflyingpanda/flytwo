@@ -777,6 +777,7 @@ async def setup_profile():
 
 async def main():
     await setup_profile()
+    logging.info('Starting the bot')
     await dp.start_polling(bot)
 
 

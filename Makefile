@@ -20,5 +20,11 @@ set_profile:
 test:
 	uv run pytest -n 1 tests
 
+# One-time setup per clone: installs pre-commit and enables the git hooks from .pre-commit-config.yaml (ruff, gitleaks).
+# Not related to set_hook/delete_hook, those are Telegram webhooks.
+git_hooks:
+	uv tool install pre-commit
+	pre-commit install
+
 # This is a phony target, meaning it doesn't represent a file
-.PHONY: migration migrate set_hook delete_hook set_profile test
+.PHONY: migration migrate set_hook delete_hook test git_hooks set_profile

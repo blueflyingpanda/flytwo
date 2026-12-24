@@ -9,6 +9,7 @@ BASE_URL = (
     '&departure=2026-08-07'
 )
 
+
 def test_airbaltic_url_parser():
     url = BASE_URL
 
@@ -50,10 +51,7 @@ def test_airbaltic_url_parser_missing_departure():
 
 
 def test_airbaltic_url_parser_invalid_date():
-    url = BASE_URL.replace(
-        '&departure=2026-08-07',
-        '&departure=not-a-date'
-    )
+    url = BASE_URL.replace('&departure=2026-08-07', '&departure=not-a-date')
 
     result = AirbalticUrlParser(url).parse()
 
@@ -67,10 +65,7 @@ def test_airbaltic_can_parse():
 
 
 def test_airbaltic_cannot_parse_wizzair_url():
-    url = (
-        'https://www.wizzair.com/en-gb/booking/'
-        'select-flight/RMO/RIX/2026-08-07'
-    )
+    url = 'https://www.wizzair.com/en-gb/booking/select-flight/RMO/RIX/2026-08-07'
 
     assert AirbalticUrlParser.can_parse(url) is False
 

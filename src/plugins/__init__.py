@@ -1,7 +1,6 @@
+from plugins.airbaltic import Airbaltic
 from plugins.flyone import Flyone
 from plugins.lot import Lot
 from plugins.wizzair import Wizzair
-from plugins.airbaltic import Airbaltic
 
-
-__all__ = ('Flyone', 'Wizzair', 'Airbaltic', 'Lot')
+__all__ = ('Airbaltic', 'Flyone', 'Lot', 'Wizzair')

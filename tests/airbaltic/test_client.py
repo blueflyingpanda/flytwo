@@ -39,7 +39,7 @@ def make_session(response):
 
 
 def make_flight_response(flights):
-    return make_response({'data': flights})
+    return make_response({'error': '', 'data': flights})
 
 
 @pytest.fixture

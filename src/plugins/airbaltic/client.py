@@ -1,4 +1,3 @@
-
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
@@ -12,11 +11,14 @@ from client import (
     DestinationFare,
     FareStats,
     Flight,
+    MissingRouteError,
 )
 
 
 class AirbalticClient(BaseClient):
     api_url = 'https://www.airbaltic.com/api/fsf'
+
+    MISSING_ROUTE_CODE = 'WRONG_ORIG_DESTINATION_PAIR'
 
     async def _refresh_token(self):
         """AirBaltic's fsf endpoint needs no authentication."""
@@ -33,9 +35,7 @@ class AirbalticClient(BaseClient):
                 params=params,
             ) as response:
                 if response.status != 200:
-                    raise ClientError(
-                        f'{response.status}: {await response.text()}'
-                    )
+                    raise ClientError(f'{response.status}: {await response.text()}')
                 return await response.json()
 
     async def airport_by_code(self) -> dict[str, Airport]:
@@ -43,13 +43,9 @@ class AirbalticClient(BaseClient):
             return self._airports_by_code
 
         async with aiohttp.ClientSession() as session:
-            async with session.get(
-                'https://www.airbaltic.com/api/orig-dest/en'
-            ) as response:
+            async with session.get('https://www.airbaltic.com/api/orig-dest/en') as response:
                 if response.status != 200:
-                    raise ClientError(
-                        f'{response.status}: {await response.text()}'
-                    )
+                    raise ClientError(f'{response.status}: {await response.text()}')
 
                 data = await response.json()
 
@@ -103,6 +99,11 @@ class AirbalticClient(BaseClient):
         end = center + timedelta(days=after)
 
         flights: list[Flight] = []
+
+        if err_msg := data['error']:
+            if data['data'].get('code') == self.MISSING_ROUTE_CODE:
+                raise MissingRouteError(data['data'].get('message') or self.MISSING_ROUTE_CODE)
+            raise ClientError(err_msg)
 
         for item in data['data']:
             travel_date = date.fromisoformat(item['date'])
@@ -176,9 +177,7 @@ class AirbalticClient(BaseClient):
                 params={'language': 'en'},
             ) as response:
                 if response.status != 200:
-                    raise ClientError(
-                        f'{response.status}: {await response.text()}'
-                    )
+                    raise ClientError(f'{response.status}: {await response.text()}')
 
                 data = await response.json()
 

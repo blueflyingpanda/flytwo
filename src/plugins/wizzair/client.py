@@ -16,11 +16,11 @@ class WizzairClient(BaseClient):
         self._session_id: str = ''
         self._version: str = ''
 
-    async def api_url(self) -> str:
-        return f'https://be.wizzair.com/{await self._get_version()}/Api'
+    async def api_url(self, version: str = '') -> str:
+        return f'https://be.wizzair.com/{version or await self._get_version()}/Api'
 
-    async def auth_url(self) -> str:
-        return f'{await self.api_url()}/asset/culture'
+    async def auth_url(self, version: str = '') -> str:
+        return f'{await self.api_url(version)}/asset/culture'
 
     async def _get_session(self) -> str:
         if not self._session_id:
@@ -35,25 +35,46 @@ class WizzairClient(BaseClient):
     async def _refresh_version(self):
         self._version = await DataAccessLayer.get_setting('WIZZAIR_API_VERSION')
 
+    @staticmethod
+    def _bumped_versions(version: str) -> list[str]:
+        """Versions to try, in order, when the current one is no longer available."""
+        major, minor, patch = map(int, version.split('.'))
+        return [
+            f'{major}.{minor + 1}.0',
+            f'{major}.{minor}.{patch + 1}',
+            f'{major}.{minor}.{patch + 2}',
+            f'{major + 1}.0.0',
+        ]
+
     async def _refresh_token(self):
+        current = await self._get_version()
+        candidates = [current, *self._bumped_versions(current)]
+
         async with aiohttp.ClientSession() as session:
-            async with session.post(
-                await self.auth_url(),
-                json={'languageCode': 'en-gb'},
-                headers={'accept': 'application/json', 'content-type': 'application/json'},
-            ) as response:
-                if response.status != 200:
+            for version in candidates:
+                async with session.post(
+                    await self.auth_url(version),
+                    json={'languageCode': 'en-gb'},
+                    headers={'accept': 'application/json', 'content-type': 'application/json'},
+                ) as response:
                     if response.status == 404:
-                        version = await self._get_version()
-                        raise ClientError(
-                            f'404: Wizzair API version mismatch: version {version} is no longer available. '
-                            'Go to https://www.wizzair.com/en-gb and look for https://be.wizzair.com/{VERSION}/Api requests. '
-                            'Update WIZZAIR_API_VERSION settings accordingly.',
-                            action_needed=True,
-                        )
-                    raise ClientError(f'Wizzair auth failed: {response.status}: {await response.text()}')
-                self._session_id = response.cookies['ASP.NET_SessionId'].value
-                self._token = response.cookies['RequestVerificationToken'].value
+                        continue
+                    if response.status != 200:
+                        raise ClientError(f'Wizzair auth failed: {response.status}: {await response.text()}')
+                    self._session_id = response.cookies['ASP.NET_SessionId'].value
+                    self._token = response.cookies['RequestVerificationToken'].value
+
+                if version != current:
+                    self._version = version
+                    await DataAccessLayer.set_setting('WIZZAIR_API_VERSION', version)
+                return
+
+        raise ClientError(
+            f'404: Wizzair API version mismatch: none of versions {", ".join(candidates)} is available. '
+            'Go to https://www.wizzair.com/en-gb and look for https://be.wizzair.com/{VERSION}/Api requests. '
+            'Update WIZZAIR_API_VERSION settings accordingly.',
+            action_needed=True,
+        )
 
     async def _request(self, path: str, data: dict | list, is_retry: bool = False) -> dict[str, Any]:
         session_id = await self._get_session()
@@ -68,7 +89,7 @@ class WizzairClient(BaseClient):
 
         async with aiohttp.ClientSession() as session:
             async with session.post(f'{await self.api_url()}/{path}', json=data, headers=headers) as response:
-                if response.status in (401, 403) and not is_retry:
+                if response.status in (401, 403, 404) and not is_retry:
                     self._token = ''
                     self._session_id = ''
                     await self._refresh_token()

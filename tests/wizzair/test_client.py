@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from client import Airport, DestinationFare, FareStats, Flight
+from client import Airport, ClientError, DestinationFare, FareStats, Flight
 from plugins.wizzair.client import WizzairClient
 
 AIRPORTS_RESPONSE = {
@@ -227,3 +227,55 @@ class TestGetFareStats:
         assert payload['departureStations'] == ['RMO']
         assert payload['departureDate'] == '2026-05-28'
         assert payload['isReturnFlight'] is False
+
+
+def make_auth_response(status: int):
+    response = make_response({}, status=status)
+    response.cookies = {
+        'ASP.NET_SessionId': MagicMock(value='new-session'),
+        'RequestVerificationToken': MagicMock(value='new-token'),
+    }
+    return response
+
+
+class TestVersionBump:
+    @pytest.mark.parametrize(
+        ('failures', 'expected'),
+        [(1, '28.11.0'), (2, '28.10.4'), (3, '28.10.5'), (4, '29.0.0')],
+    )
+    async def test_uses_and_saves_first_available_version(self, client, failures, expected):
+        # Arrange
+        client._version = '28.10.3'
+        session = make_session(None)
+        session.post.side_effect = [make_auth_response(404)] * failures + [make_auth_response(200)]
+
+        # Act
+        with (
+            patch('aiohttp.ClientSession', return_value=session),
+            patch('plugins.wizzair.client.DataAccessLayer.set_setting', AsyncMock()) as set_setting,
+        ):
+            await client._refresh_token()
+
+        # Assert
+        assert client._version == expected
+        assert client._token == 'new-token'
+        assert session.post.call_args.args[0] == f'https://be.wizzair.com/{expected}/Api/asset/culture'
+        set_setting.assert_awaited_once_with('WIZZAIR_API_VERSION', expected)
+
+    async def test_raises_when_all_versions_are_unavailable(self, client):
+        # Arrange
+        session = make_session(make_auth_response(404))
+
+        # Act
+        with (
+            patch('aiohttp.ClientSession', return_value=session),
+            patch('plugins.wizzair.client.DataAccessLayer.set_setting', AsyncMock()) as set_setting,
+            pytest.raises(ClientError) as error,
+        ):
+            await client._refresh_token()
+
+        # Assert
+        assert error.value.action_needed
+        assert session.post.call_count == 5
+        assert client._version == '28.10.0'
+        set_setting.assert_not_awaited()
